@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availability, dateKey, dayLabel, groupShowsByDay, timeLabel } from '@/lib/format';
+import { availability, compactCount, dateKey, dayLabel, groupShowsByDay, timeLabel } from '@/lib/format';
 import { priceBreakdown } from '@/lib/booking';
 
 // Showtimes are displayed in cinema time (India, UTC+05:30) whatever the server's or viewer's timezone.
@@ -55,4 +55,10 @@ describe('priceBreakdown', () => {
   it('adds a 5% fee', () => expect(priceBreakdown(500)).toEqual({ subtotal: 500, fee: 25, total: 525 }));
   it('rounds the fee to whole rupees', () => expect(priceBreakdown(210).fee).toBe(11)); // 10.5 -> 11
   it('is zero for nothing selected', () => expect(priceBreakdown(0)).toEqual({ subtotal: 0, fee: 0, total: 0 }));
+});
+
+describe('compactCount', () => {
+  it('keeps small numbers as they are', () => expect(compactCount(980)).toBe('980'));
+  it('shortens thousands to one decimal', () => expect(compactCount(24600)).toBe('24.6K'));
+  it('drops a trailing .0', () => expect(compactCount(18000)).toBe('18K'));
 });

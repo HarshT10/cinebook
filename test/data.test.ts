@@ -46,3 +46,9 @@ describe('demo movie details', () => {
     expect(first).toBe('2030-01-02T04:30:00.000Z');
   });
 });
+
+describe('demo theatres', () => {
+  it('lists amenities for every theatre', () => {
+    for (const t of catalog.theatres) expect(t.amenities?.length ?? 0).toBeGreaterThan(0);
+  });
+});
