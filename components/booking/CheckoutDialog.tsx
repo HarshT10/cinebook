@@ -9,9 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { dayLabel, timeLabel } from '@/lib/format';
 import type { ShowItem } from '@/lib/client';
+import { HoldTimer } from './HoldTimer';
 import { PriceRows } from './PriceRows';
 
-export function CheckoutDialog({ open, onOpenChange, movieTitle, show, seats, subtotal, busy, onConfirm }: {
+export function CheckoutDialog({ open, onOpenChange, movieTitle, show, seats, subtotal, busy, deadline, onExpire, onConfirm }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   movieTitle: string;
@@ -19,6 +20,8 @@ export function CheckoutDialog({ open, onOpenChange, movieTitle, show, seats, su
   seats: string[];
   subtotal: number;
   busy: boolean;
+  deadline: number | null; // when the seat hold runs out (local clock)
+  onExpire: () => void;
   onConfirm: (guest: { name: string; email: string }) => void;
 }) {
   const [name, setName] = useState('');
@@ -42,6 +45,7 @@ export function CheckoutDialog({ open, onOpenChange, movieTitle, show, seats, su
             onConfirm({ name, email });
           }}
         >
+          {deadline !== null && <HoldTimer deadline={deadline} onExpire={onExpire} />}
           <div className="flex flex-wrap gap-1.5">
             {seats.map((s) => <Badge key={s} className="animate-in zoom-in">{s}</Badge>)}
           </div>

@@ -1,7 +1,7 @@
 // Browser-side types and fetch helper. Types are re-used from the domain so UI and API can't drift.
-import type { Booking, Movie, SeatView } from './booking';
+import type { Booking, Hold, Movie, SeatView } from './booking';
 
-export type { Booking, Movie, SeatView };
+export type { Booking, Hold, Movie, SeatView };
 export type ShowItem = { id: string; movieId: string; startsAt: string; theatreName: string; city: string; seatsLeft: number };
 export type SeatMap = { showId: string; startsAt: string; rows: { row: string; seats: SeatView[] }[] };
 export type ShowDetails = { showId: string; movieTitle: string; theatreName: string; city: string; startsAt: string };
