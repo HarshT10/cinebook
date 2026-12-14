@@ -8,7 +8,7 @@ Each use case has a happy flow and one error flow. The test names that cover the
 - [`booking > book > marks seats booked and reduces seats left`]
 - [`api > api: bookings > POST /api/bookings creates a booking (201)`]
 
-**Error flow: seat already taken.** Someone else booked one of the seats in the meantime. The server answers **409** and names the taken seats. **None** of the requested seats are booked (all-or-nothing), and the UI refreshes the seat map.
+**Error flow: seat already taken.** Someone else booked one of the seats in the meantime. The server answers **409** and names the taken seats. **None** of the requested seats are booked (all-or-nothing). The UI closes checkout, shows an error toast, refreshes the seat map and keeps the user's seats that are still free, so they only re-pick the lost one.
 - [`booking > book > rejects an already booked seat with CONFLICT`]
 - [`booking > book > is all-or-nothing when one of several seats is taken`]
 - [`api > api: bookings > double booking returns 409 and books nothing extra`]

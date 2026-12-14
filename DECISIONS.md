@@ -33,3 +33,19 @@ Why: it is more interesting to demo, everyone understands it, and it has a real 
 
 ## D4: Money
 Options: floats in rupees, integer paise, **integer rupees**. **Chosen: integer rupees.** All prices are whole rupees, so the only fractional value is the 5% fee, which is rounded once with `Math.round` in `lib/booking.ts`.
+
+## D5: UI toolkit and animations
+Requested: "Use shadcn for UI, make it more UI/UX friendly, modern, with animations."
+
+| Option | Notes |
+|---|---|
+| **shadcn/ui + Tailwind v4 + tw-animate-css (CSS animations)** | Components are copied into `components/ui/`, so we own and can read the code. Animations are plain CSS classes, with no extra runtime. |
+| shadcn/ui + Framer Motion (`motion`) | Richer layout and spring animations, but another dependency of about 30 KB for effects CSS can already do here. |
+| MUI / Chakra | Complete kits, but a heavy runtime and a "template" look that's harder to make feel like a cinema app. |
+
+**Chosen: shadcn/ui with CSS-only animations.** shadcn was the requirement, and every effect used here can be done in CSS: staggered fade-ins, the seat "pop", the screen glow, sliding sheets and dialogs. That keeps the dependency list small and honours `prefers-reduced-motion` in one place (`app/globals.css`).
+
+**Notes:**
+- The shadcn CLI (v4, `base-nova` style) builds on **Base UI**, not Radix, so component APIs follow Base UI (for example `Select` takes an `items` prop so it can show labels).
+- The CLI installed a package called `cn` in place of the usual `clsx` + `tailwind-merge`. It looked unfamiliar, so it was checked before use: `npm view cn maintainers` shows the same maintainer as the `shadcn` package, and its repository is `github.com/shadcn-ui/cn`.
+- Business rules aren't repeated in the UI. The price preview uses the same `priceBreakdown()` as the server, so fee rounding still happens in exactly one place.
