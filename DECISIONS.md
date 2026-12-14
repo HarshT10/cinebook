@@ -49,3 +49,27 @@ Requested: "Use shadcn for UI, make it more UI/UX friendly, modern, with animati
 | MUI / Chakra                                                  | Complete kits, but a heavy runtime and a "template" look that's harder to make feel like a cinema app.                                 |
 
 **Chosen: shadcn/ui with CSS-only animations.** shadcn was the requirement, and every effect used here can be done in CSS: staggered fade-ins, the seat "pop", the screen glow, sliding sheets and dialogs. That keeps the dependency list small and honours `prefers-reduced-motion` in one place (`app/globals.css`).
+
+## D5: Pages and poster art
+
+Requested: "The UI looks very cheap compared with District, Zomato, Swiggy, BookMyShow", then "use routing for booking steps".
+
+| Option                                   | Notes                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Keep one page with dialogs               | Least code, but back and refresh lose your place, and no step can be linked                |
+| **A route per step**                     | Movie → tickets → seats → checkout → ticket; every URL survives a refresh and can be shared |
+| Client-side wizard state in the URL hash | Linkable, but one big component still holds every step                                     |
+
+**Chosen: a route per step.** Server components call the booking service directly (no fetch to our own API), so pages arrive already filled in. The checkout URL contains the hold id, so an expired hold shows a clear "seats released" page instead of a broken form.
+
+**Posters:** the options were stock images (licensing problems, look-alikes of real films), generated gradients (looked cheap) or **hand-written SVG scenes**. Chosen: SVG. There are no image files, it stays sharp at any size, and it is fully fictional. A seeded random generator keeps the server and browser markup identical.
+
+**Cinema time zone:** every time is generated and shown in India time (`Asia/Kolkata`). Without this, a server running in UTC (like CI or Vercel) showed shows at the wrong hours, and the server and browser rendered different text. Running the tests with `TZ=UTC` caught it.
+
+## D6: Hosting
+
+Options: **Vercel**, a Docker container on a VM, Render/Railway.
+
+**Chosen: Vercel.** It is made by the Next.js team, needs no configuration, and gives every pull request a preview URL (a cheap version of the "verify Green privately" step in the blue-green plan).
+
+**Known limit:** Vercel runs serverless functions, so the in-memory store can reset on a cold start and is not shared between instances. Under real load that breaks "never sell a seat twice". That is accepted for a demo; a real launch needs a shared database (see D2).
