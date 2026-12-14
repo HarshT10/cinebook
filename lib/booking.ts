@@ -8,6 +8,9 @@ export interface Movie {
   durationMin: number;
   certificate?: 'U' | 'UA' | 'A'; // Indian film certification
   synopsis?: string;
+  tagline?: string;
+  rating?: number; // out of 10
+  votes?: number;
 }
 export interface Theatre { id: string; name: string; city: string }
 export interface Show { id: string; movieId: string; theatreId: string; startsAt: string }
@@ -80,6 +83,12 @@ export class BookingService {
     );
   }
 
+  getMovie(id: string): Movie {
+    const movie = this.catalog.movies.find((m) => m.id === id);
+    if (!movie) throw new BookingError('NOT_FOUND', `Movie "${id}" not found`);
+    return { ...movie };
+  }
+
   listShows(movieId: string, city?: string) {
     const movie = this.catalog.movies.find((m) => m.id === movieId);
     if (!movie) throw new BookingError('NOT_FOUND', `Movie "${movieId}" not found`);
@@ -125,6 +134,13 @@ export class BookingService {
     };
     this.holds.set(hold.id, hold);
     return { ...hold, seats: [...seats] };
+  }
+
+  getHold(holdId: string): Hold {
+    this.purgeExpiredHolds();
+    const hold = this.holds.get(holdId);
+    if (!hold) throw new BookingError('EXPIRED', 'Your seat hold has expired. Please pick your seats again.');
+    return { ...hold, seats: [...hold.seats] };
   }
 
   releaseHold(holdId: string): void {
@@ -176,7 +192,10 @@ export class BookingService {
     const show = this.showOrThrow(showId);
     const movie = this.catalog.movies.find((m) => m.id === show.movieId)!;
     const theatre = this.theatreOf(show);
-    return { showId: show.id, movieTitle: movie.title, theatreName: theatre.name, city: theatre.city, startsAt: show.startsAt };
+    return {
+      showId: show.id, movieId: movie.id, movieTitle: movie.title, durationMin: movie.durationMin,
+      theatreName: theatre.name, city: theatre.city, startsAt: show.startsAt,
+    };
   }
 
   getBooking(id: string): Booking {
