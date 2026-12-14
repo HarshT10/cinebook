@@ -20,7 +20,7 @@ CineBook: Next.js (App Router, TypeScript, Node >= 20) booking site. See `PRD.md
 
 ## Rules
 - Write the failing test first, run it, see it fail, then implement.
-- Domain rules live in `booking.js`; the server stays thin and the UI never enforces rules alone.
+- Domain rules live in `lib/booking.ts`; the server stays thin and the UI never enforces rules alone.
 - Time comes from an injected `now()` so tests never depend on the real clock.
 - Style: 2-space indent, semicolons, `const` by default, small functions, comments explain "why".
 - Do not add dependencies, files outside the layout, or features outside `PRD.md` without asking.
