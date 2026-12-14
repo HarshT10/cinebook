@@ -7,6 +7,7 @@ Browse movies by city → pick a showtime → choose seats on a live seat map �
 ![tests](https://img.shields.io/badge/tests-83%20passing-brightgreen)
 
 ### UI tour
+
 - **Dark cinema theme** with a drifting gradient hero and a 4-step progress stepper (Movie → Showtime → Seats → Checkout) that animates as you go.
 - **Movie cards** with generated genre "posters" that fade in one after another and lift on hover.
 - **Showtimes** in day tabs (Today / Tomorrow / …), grouped by theatre, with colour-coded availability (green, "Filling fast" in amber, "Sold out").
@@ -20,10 +21,11 @@ Requires **Node.js 20+**.
 
 ```bash
 npm install
-npm run dev          # http://localhost:3000
+npm run dev         # http://localhost:3000
 ```
 
 Production build:
+
 ```bash
 npm run build
 npm start
@@ -48,6 +50,7 @@ npm run typecheck    # TypeScript, no emit
 CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every pull request and every push to `main`. Dependabot (`.github/dependabot.yml`) checks npm packages and GitHub Actions weekly.
 
 ## Rules of the system
+
 - Seats: rows A-F × 8. Rows A-B are **Premium ₹300**; rows C-F are **Standard ₹200**.
 - Up to **6 seats** per booking. Booking is **all-or-nothing**: if any seat is taken, nothing is booked (HTTP 409).
 - Clicking **Pay** places a **5-minute hold** on your seats. Other customers see them as "On hold" and can't pick them. Closing checkout (or the tab) releases the hold; if the timer runs out the seats are freed and booking with that hold returns **410 Gone**.
@@ -56,16 +59,16 @@ CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every pull 
 
 ## API
 
-| Method | Path | Success | Errors |
-|---|---|---|---|
-| GET | `/api/movies?city=Pune` | `{ movies, cities }` | none |
-| GET | `/api/movies/:id/shows?city=` | `{ shows }` | 404 unknown movie |
-| GET | `/api/shows/:id/seats` | seat map | 404 unknown show |
-| POST | `/api/holds` `{showId, seats[]}` | 201 `{ hold }` (id, expiresAt) | 400 invalid, 404 show, 409 seat taken or held |
-| DELETE | `/api/holds/:id` | `{ released: true }` | 404 unknown or expired |
-| POST | `/api/bookings` `{showId, seats[], name, email, holdId?}` | 201 `{ booking }` | 400 invalid, 404 show, 409 seat taken or held, 410 hold expired |
-| GET | `/api/bookings/:id` | `{ booking }` | 404 |
-| POST | `/api/bookings/:id/cancel` | `{ booking }` with `refund` | 404, 409 already cancelled, 422 too late |
+| Method | Path                                                      | Success                        | Errors                                                          |
+| ------ | --------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
+| GET    | `/api/movies?city=Pune`                                   | `{ movies, cities }`           | none                                                            |
+| GET    | `/api/movies/:id/shows?city=`                             | `{ shows }`                    | 404 unknown movie                                               |
+| GET    | `/api/shows/:id/seats`                                    | seat map                       | 404 unknown show                                                |
+| POST   | `/api/holds` `{showId, seats[]}`                          | 201 `{ hold }` (id, expiresAt) | 400 invalid, 404 show, 409 seat taken or held                   |
+| DELETE | `/api/holds/:id`                                          | `{ released: true }`           | 404 unknown or expired                                          |
+| POST   | `/api/bookings` `{showId, seats[], name, email, holdId?}` | 201 `{ booking }`              | 400 invalid, 404 show, 409 seat taken or held, 410 hold expired |
+| GET    | `/api/bookings/:id`                                       | `{ booking }`                  | 404                                                             |
+| POST   | `/api/bookings/:id/cancel`                                | `{ booking }` with `refund`    | 404, 409 already cancelled, 422 too late                        |
 
 Errors always look like `{ "error": "readable message", "code": "CONFLICT" }`.
 
