@@ -28,6 +28,7 @@ export const CANCEL_CUTOFF_MS = 2 * 60 * 60 * 1000;
 const PREMIUM_ROWS = ['A', 'B'];
 const PREMIUM_PRICE = 300;
 const STANDARD_PRICE = 200;
+export const TOTAL_SEATS = ROWS.length * SEATS_PER_ROW;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function seatInfo(id: string): { tier: 'Premium' | 'Standard'; price: number } | null {
@@ -38,6 +39,12 @@ function seatInfo(id: string): { tier: 'Premium' | 'Standard'; price: number } |
   return PREMIUM_ROWS.includes(m[1])
     ? { tier: 'Premium', price: PREMIUM_PRICE }
     : { tier: 'Standard', price: STANDARD_PRICE };
+}
+
+// The only place money is rounded. Used by the server and the UI preview.
+export function priceBreakdown(subtotal: number): { subtotal: number; fee: number; total: number } {
+  const fee = Math.round((subtotal * FEE_PERCENT) / 100);
+  return { subtotal, fee, total: subtotal + fee };
 }
 
 export class BookingService {
@@ -63,7 +70,6 @@ export class BookingService {
   listShows(movieId: string, city?: string) {
     const movie = this.catalog.movies.find((m) => m.id === movieId);
     if (!movie) throw new BookingError('NOT_FOUND', `Movie "${movieId}" not found`);
-    const total = ROWS.length * SEATS_PER_ROW;
     return this.catalog.shows
       .filter((s) => s.movieId === movieId && this.inCity(s, city))
       .map((s) => {
@@ -74,7 +80,7 @@ export class BookingService {
           startsAt: s.startsAt,
           theatreName: theatre.name,
           city: theatre.city,
-          seatsLeft: total - this.takenSet(s.id).size,
+          seatsLeft: TOTAL_SEATS - this.takenSet(s.id).size,
         };
       });
   }
@@ -118,7 +124,7 @@ export class BookingService {
     if (clash.length) throw new BookingError('CONFLICT', `Seat(s) already booked: ${clash.join(', ')}`);
 
     const subtotal = infos.reduce((sum, i) => sum + i!.price, 0);
-    const fee = Math.round((subtotal * FEE_PERCENT) / 100); // the only rounding in the system
+    const { fee, total } = priceBreakdown(subtotal);
     seats.forEach((s) => taken.add(s));
     this.counter += 1;
     const booking: Booking = {
@@ -129,7 +135,7 @@ export class BookingService {
       email,
       subtotal,
       fee,
-      total: subtotal + fee,
+      total,
       status: 'CONFIRMED',
       refund: 0,
     };
