@@ -146,6 +146,12 @@ describe('cancel', () => {
     expect(codeOf(() => svc.cancel('BK9999'))).toBe('NOT_FOUND');
     expect(codeOf(() => svc.getBooking('BK9999'))).toBe('NOT_FOUND');
   });
+  it('describeShow returns movie title, theatre, city and time', () => {
+    expect(svc.describeShow('s1')).toEqual({
+      showId: 's1', movieTitle: 'Space Run', theatreName: 'Grand Cinema', city: 'Mumbai',
+      startsAt: '2030-01-01T18:00:00Z',
+    });
+  });
   it('getBooking returns the stored booking', () => {
     const b = svc.book({ showId: 's1', seats: ['A1'], ...guest });
     expect(svc.getBooking(b.id.toLowerCase())).toMatchObject({ id: b.id, name: 'Asha Rao' });

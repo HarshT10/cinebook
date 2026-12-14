@@ -72,7 +72,9 @@ describe('api: bookings', () => {
   it('GET /api/bookings/:id returns the booking', async () => {
     await postBooking(post(valid));
     const res = await getBooking(new Request('http://x'), ctx('BK0001'));
-    expect((await res.json()).booking.seats).toEqual(['A1', 'A2']);
+    const body = await res.json();
+    expect(body.booking.seats).toEqual(['A1', 'A2']);
+    expect(body.show).toMatchObject({ movieTitle: 'Space Run', theatreName: 'Grand Cinema' });
   });
   it('GET unknown booking returns 404', async () => {
     expect((await getBooking(new Request('http://x'), ctx('BK0009'))).status).toBe(404);
