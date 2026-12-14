@@ -4,6 +4,8 @@ A small movie ticket booking website built with **Next.js** (App Router, TypeScr
 
 Browse movies by city → pick a date and showtime → choose seats on a live seat map → pay while the seats are held for you → get a ticket you can add to your calendar or cancel later.
 
+**Live demo: https://cinebook-harsh.vercel.app/**
+
 ![tests](https://img.shields.io/badge/tests-113%20passing-brightgreen)
 
 ### UI tour
