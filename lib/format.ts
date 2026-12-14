@@ -34,3 +34,16 @@ export function availability(seatsLeft: number, totalSeats: number): Availabilit
   if (seatsLeft <= 0) return 'soldout';
   return seatsLeft / totalSeats < 0.25 ? 'filling' : 'available';
 }
+
+export function filterMovies<T extends { title: string; genre: string; language: string }>(
+  movies: T[],
+  f: { query?: string; genre?: string; language?: string },
+): T[] {
+  const q = (f.query ?? '').trim().toLowerCase();
+  return movies.filter(
+    (m) =>
+      (!q || m.title.toLowerCase().includes(q)) &&
+      (!f.genre || m.genre === f.genre) &&
+      (!f.language || m.language === f.language),
+  );
+}

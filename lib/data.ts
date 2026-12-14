@@ -7,10 +7,14 @@ const DAYS = 4;
 // Demo data. Showtimes are generated from "base" so there are always upcoming shows.
 export function createCatalog(base: Date = new Date()): Catalog {
   const movies = [
-    { id: 'm1', title: 'Neon Horizon', language: 'English', genre: 'Sci-Fi', durationMin: 128 },
-    { id: 'm2', title: 'Monsoon Letters', language: 'Hindi', genre: 'Romance', durationMin: 142 },
-    { id: 'm3', title: 'The Last Chai Stall', language: 'Hindi', genre: 'Comedy', durationMin: 115 },
-    { id: 'm4', title: 'Dragon Ridge', language: 'English', genre: 'Action', durationMin: 135 },
+    { id: 'm1', title: 'Neon Horizon', language: 'English', genre: 'Sci-Fi', durationMin: 128, certificate: 'UA' as const,
+      synopsis: 'A courier racing across a flooded megacity discovers the signal she carries could switch off its lights for good.' },
+    { id: 'm2', title: 'Monsoon Letters', language: 'Hindi', genre: 'Romance', durationMin: 142, certificate: 'U' as const,
+      synopsis: 'Two strangers in Kerala fall for each other through letters left in a library book, one rainy season at a time.' },
+    { id: 'm3', title: 'The Last Chai Stall', language: 'Hindi', genre: 'Comedy', durationMin: 115, certificate: 'U' as const,
+      synopsis: 'When a coffee chain opens across the road, a stubborn chaiwala and his family plot a gloriously chaotic comeback.' },
+    { id: 'm4', title: 'Dragon Ridge', language: 'English', genre: 'Action', durationMin: 135, certificate: 'A' as const,
+      synopsis: 'A retired mountain rescuer is pulled back for one last climb when a hijacked cable car stalls above Dragon Ridge.' },
   ];
   const theatres = [
     { id: 't1', name: 'Regal Screens', city: 'Mumbai' },

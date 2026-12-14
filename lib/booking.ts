@@ -1,6 +1,14 @@
 import { BookingError } from './errors';
 
-export interface Movie { id: string; title: string; language: string; genre: string; durationMin: number }
+export interface Movie {
+  id: string;
+  title: string;
+  language: string;
+  genre: string;
+  durationMin: number;
+  certificate?: 'U' | 'UA' | 'A'; // Indian film certification
+  synopsis?: string;
+}
 export interface Theatre { id: string; name: string; city: string }
 export interface Show { id: string; movieId: string; theatreId: string; startsAt: string }
 export interface Catalog { movies: Movie[]; theatres: Theatre[]; shows: Show[] }
