@@ -1,23 +1,23 @@
-# PRD: SplitLedger
+# PRD: CineBook (movie ticket booking website)
 
 ## Problem
-Friends and flatmates share costs (rent extras, trips, groceries). Tracking "who paid what and who owes whom" in chat or memory leads to mistakes, rounding arguments and awkward reminders.
+Booking cinema seats by phone or at the counter is slow, and people end up in bad seats or find out too late that a show is full. Simple booking sites often let two people grab the same seat or make cancelling confusing.
 
 ## Users
-- **Flatmates / trip groups (3-8 people)** who want a quick, trustworthy way to log shared costs.
-- **The group "treasurer"**, who needs a short list of payments that settles everyone.
+- **Moviegoers** who want to pick a movie, choose exact seats and get a booking ID in under a minute.
+- **Theatre staff** (indirectly) who need zero double-booked seats and clear cancellation rules.
 
 ## Features
-1. **Members**: add people to a group ledger.
-2. **Expenses**: record who paid, how much, and who shared it (equal split, no lost cents).
-3. **Balances**: show each person's net position (positive = is owed, negative = owes).
-4. **Settle up**: suggest a small set of payments that brings everyone to zero.
-5. **Persistence**: ledger is saved to a local JSON file between runs.
+1. **Browse**: list movies and filter by city; see showtimes per movie and theatre.
+2. **Seat map**: live map per show with price tiers (Premium rows A-B, Standard rows C-F) and booked seats disabled.
+3. **Book seats**: choose up to 6 seats, enter name and email, get a price breakdown (subtotal + 5% convenience fee) and a booking ID. No double booking, ever.
+4. **Look up a booking**: retrieve a booking by ID.
+5. **Cancel**: cancel until 2 hours before showtime; seats are released and the ticket price is refunded (fee is non-refundable).
 
 ## Non-goals
-Accounts/login, multi-currency, GUI, unequal splits, a server. Kept small on purpose.
+Real payments, login, real movie data feeds, email delivery, a database. Data is in memory and resets on restart. Kept small on purpose.
 
 ## Success criteria
-- Balances always sum to exactly 0.
-- Money is never handled as floating point.
-- Every use case has a defined, tested error flow (see `docs/USE_CASES.md`).
+- A seat can never be sold twice, including a multi-seat request where only one seat is taken (all-or-nothing).
+- Money is whole rupees (integers); no floating point.
+- Every use case has a defined, tested error flow (`docs/USE_CASES.md`).

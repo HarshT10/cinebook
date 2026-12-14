@@ -1,18 +1,18 @@
 # Use cases
 
-Each use case has a happy flow and one error flow. Every flow maps to tests (test name in brackets).
+Each has a happy flow and one error flow. Test names in brackets.
 
-## UC1: Record a shared expense
-**Actor:** group member. **Flow:** add members, then `add-expense --payer Asha --amount 90.00 --with Asha,Ben,Chen --desc Dinner`. The expense is stored; cents are split fairly. [`ledger: records an expense`, `cli: add-expense stores expense`]
+## UC1: Book seats
+**Flow:** user opens a movie, picks a show, selects seats A1 and A2, enters name and email, and confirms. They get a booking ID, seats show as booked for everyone else. [`book: confirms seats and prices`, `api: POST /api/bookings creates booking`]
 
-**Error flow:** payer or participant is not a member, or amount is not a positive number with <= 2 decimals. The command exits with code 1, prints `Error: ...`, and nothing is saved. [`ledger: rejects unknown payer`, `money: rejects 'abc'`, `cli: add-expense unknown payer exits 1`]
+**Error flow:** a selected seat was taken by someone else in the meantime (or a seat id is invalid). The server answers 409 (or 400), lists the problem seats, and **no** seat in the request is booked. [`book: rejects an already booked seat`, `book: is all-or-nothing`, `api: double booking returns 409`]
 
-## UC2: View balances
-**Actor:** group member. **Flow:** `balances` prints each member's net amount; they always sum to 0. [`ledger: balances sum to zero`, `cli: balances prints net per member`]
+## UC2: Cancel a booking
+**Flow:** user enters their booking ID and cancels more than 2 hours before the show. Seats are released and the ticket price (not the fee) is refunded. [`cancel: releases seats and refunds`, `api: cancel returns refund`]
 
-**Error flow:** the ledger has no members yet. The command exits with code 1 and says to add members first. [`ledger: balances on empty ledger throws`, `cli: balances on empty ledger exits 1`]
+**Error flow:** the show starts in under 2 hours, the booking is already cancelled, or the ID does not exist. The request is refused with a clear message and nothing changes. [`cancel: too late`, `cancel: twice`, `cancel: unknown id`]
 
-## UC3: Settle up
-**Actor:** treasurer. **Flow:** `settle` prints a minimal-ish list of "X pays Y amount" transfers that zero everyone out. [`ledger: settlements zero out balances`, `cli: settle prints payments`]
+## UC3: Browse movies and showtimes
+**Flow:** user picks a city, sees the movies playing there, opens one and sees showtimes with theatre and seats left. [`browse: lists movies by city`, `api: GET /api/movies/:id/shows`]
 
-**Error flow:** the saved data file is corrupt or not valid JSON. The command exits with code 1 with a clear message instead of a stack trace; the file is left untouched. [`storage: corrupt file throws LedgerError`, `cli: settle with corrupt file exits 1`]
+**Error flow:** the movie id does not exist, or the show has already started. The API answers 404 / refuses the seat map for booking with a clear message. [`browse: unknown movie`, `book: show already started`]
