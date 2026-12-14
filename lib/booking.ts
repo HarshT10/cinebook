@@ -100,8 +100,10 @@ export class BookingService {
           id: s.id,
           movieId,
           startsAt: s.startsAt,
+          theatreId: theatre.id,
           theatreName: theatre.name,
           city: theatre.city,
+          amenities: theatre.amenities ?? [],
           seatsLeft: TOTAL_SEATS - this.takenSet(s.id).size - this.heldSet(s.id).size,
         };
       });
