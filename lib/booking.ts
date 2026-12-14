@@ -143,6 +143,14 @@ export class BookingService {
     return { ...booking };
   }
 
+  // Human-readable context for a show, used when displaying a looked-up booking.
+  describeShow(showId: string) {
+    const show = this.showOrThrow(showId);
+    const movie = this.catalog.movies.find((m) => m.id === show.movieId)!;
+    const theatre = this.theatreOf(show);
+    return { showId: show.id, movieTitle: movie.title, theatreName: theatre.name, city: theatre.city, startsAt: show.startsAt };
+  }
+
   getBooking(id: string): Booking {
     const b = this.bookings.get(String(id).trim().toUpperCase());
     if (!b) throw new BookingError('NOT_FOUND', `Booking "${id}" not found`);
