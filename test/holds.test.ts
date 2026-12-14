@@ -106,3 +106,18 @@ describe('releaseHold', () => {
     expect(codeOf(() => svc.releaseHold('nope'))).toBe('NOT_FOUND');
   });
 });
+
+describe('getHold', () => {
+  it('returns an active hold', () => {
+    const h = svc.hold({ showId: 's1', seats: ['A1'] });
+    expect(svc.getHold(h.id)).toMatchObject({ id: h.id, seats: ['A1'], showId: 's1' });
+  });
+  it('treats an expired hold as EXPIRED', () => {
+    const h = svc.hold({ showId: 's1', seats: ['A1'] });
+    advance(HOLD_MS);
+    expect(codeOf(() => svc.getHold(h.id))).toBe('EXPIRED');
+  });
+  it('treats an unknown hold as EXPIRED', () => {
+    expect(codeOf(() => svc.getHold('nope'))).toBe('EXPIRED');
+  });
+});

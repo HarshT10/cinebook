@@ -2,17 +2,25 @@
 
 A small movie ticket booking website built with **Next.js** (App Router, TypeScript), **Tailwind CSS** and **shadcn/ui**, written test-first with an AI coding agent.
 
-Browse movies by city → pick a showtime → choose seats on a live seat map → book and get a booking ID → look it up or cancel it later.
+Browse movies by city → pick a date and showtime → choose seats on a live seat map → pay while the seats are held for you → get a ticket you can add to your calendar or cancel later.
 
-![tests](https://img.shields.io/badge/tests-83%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-113%20passing-brightgreen)
 
 ### UI tour
 
-- **Dark cinema theme** with a drifting gradient hero and a 4-step progress stepper (Movie → Showtime → Seats → Checkout) that animates as you go.
-- **Movie cards** with generated genre "posters" that fade in one after another and lift on hover.
-- **Showtimes** in day tabs (Today / Tomorrow / …), grouped by theatre, with colour-coded availability (green, "Filling fast" in amber, "Sold out").
-- **Seat map** with a curved glowing screen, Premium and Standard sections, a centre aisle and a "pop" animation when you pick a seat.
-- A **sticky booking bar** slides up with your seats and total. **Checkout**, the **success ticket** (tap the ID to copy it) and **My booking** (find and cancel, with a confirm step) open as dialogs, and errors appear as toasts.
+Dark, premium look in the style of big Indian ticketing apps. Every booking step is its own page, so the back button, refresh and shared links all work.
+
+| Page                  | What you see                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/`                   | Hero carousel of the most popular films, then search and genre/language filters over illustrated poster cards |
+| `/movies/:id`         | Banner, rating, certificate, runtime, synopsis and the next few shows                                          |
+| `/movies/:id/tickets` | Date strip, cinemas with amenities, showtimes coloured by availability ("N left")                              |
+| `/shows/:id`          | Seat map (screen at the bottom), seat-count chips, "Best available", live refresh, sticky Pay bar              |
+| `/checkout/:holdId`   | 5-minute countdown for the held seats, price breakdown, name and email                                         |
+| `/bookings/:id`       | The ticket: download a calendar file, copy the ID, cancel with a confirm step                                  |
+| `/bookings`           | Bookings made in this browser                                                                                  |
+
+- The posters are **hand-written SVG illustrations** (no image files or stock art).
 - Animations are CSS-only and switch off for users with **reduced motion** enabled.
 
 ## Run it
@@ -31,12 +39,12 @@ npm run build
 npm start
 ```
 
-Data is demo data held **in memory**. Showtimes are generated at 10:00, 13:30, 17:00 and 20:30 over the next 4 days from server start, and bookings reset when the server restarts.
+Data is demo data held **in memory**. Showtimes are generated at 10:00, 13:30, 17:00 and 20:30 **India time** over the next 4 days from server start, and bookings reset when the server restarts.
 
 ## Run the tests
 
 ```bash
-npm test             # 83 Vitest tests: domain logic, API route handlers, demo data, display helpers
+npm test             # 113 Vitest tests: domain logic, API route handlers, demo data, display helpers
 npm run typecheck    # TypeScript, no emit
 ```
 
@@ -83,14 +91,27 @@ lib/api.ts          JSON/error helpers for route handlers
 lib/format.ts       pure display helpers (dates, grouping, availability)
 lib/client.ts       browser fetch helper + shared types
 app/api/**          thin route handlers
-app/page.tsx        page → components/CineBook.tsx (flow state)
-components/booking/ seat map, pickers, dialogs, ticket
+lib/session.ts      selected city (cookie)
+app/**/page.tsx     one route per booking step
+components/art/     SVG poster and banner illustrations
+components/movie/   poster cards, hero carousel, movie browser
+components/site/    header with city picker
+components/booking/ seat map, seat selection, checkout, ticket actions
 components/ui/      shadcn/ui components (generated)
 test/               Vitest tests
 docs/USE_CASES.md   3 use cases, each with an error flow
 ```
 
 Process docs: [PRD](PRD.md) · [CONSTITUTION](CONSTITUTION.md) · [AGENTS](AGENTS.md) / [CLAUDE](CLAUDE.md) · [DECISIONS](DECISIONS.md) · [PROMPTS](PROMPTS.md)
+
+## Deploy (Vercel)
+
+1. On [vercel.com](https://vercel.com), choose **Add New → Project** and import this GitHub repo. Vercel detects Next.js; no settings or environment variables are needed.
+2. Every pull request gets its own **preview URL**; merging to `main` deploys to production.
+
+Or from a terminal: `npx vercel` (preview) and `npx vercel --prod`.
+
+**Limit of the demo:** data lives in server memory. Vercel runs the app as serverless functions, so a cold start resets bookings and two instances don't share holds. That is fine for a demo but not for real money; see DECISIONS D6.
 
 ## Blue-green deployment plan
 

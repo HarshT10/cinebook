@@ -2,9 +2,13 @@
 import type { Booking, Hold, Movie, SeatView } from './booking';
 
 export type { Booking, Hold, Movie, SeatView };
-export type ShowItem = { id: string; movieId: string; startsAt: string; theatreName: string; city: string; seatsLeft: number };
+export type ShowItem = {
+  id: string; movieId: string; startsAt: string; theatreId: string; theatreName: string; city: string; amenities: string[]; seatsLeft: number;
+};
 export type SeatMap = { showId: string; startsAt: string; rows: { row: string; seats: SeatView[] }[] };
-export type ShowDetails = { showId: string; movieTitle: string; theatreName: string; city: string; startsAt: string };
+export type ShowDetails = {
+  showId: string; movieId: string; movieTitle: string; durationMin: number; theatreName: string; city: string; startsAt: string;
+};
 
 export class ApiError extends Error {
   constructor(message: string, public readonly code?: string) {
