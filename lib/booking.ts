@@ -12,7 +12,7 @@ export interface Movie {
   rating?: number; // out of 10
   votes?: number;
 }
-export interface Theatre { id: string; name: string; city: string }
+export interface Theatre { id: string; name: string; city: string; amenities?: string[] }
 export interface Show { id: string; movieId: string; theatreId: string; startsAt: string }
 export interface Catalog { movies: Movie[]; theatres: Theatre[]; shows: Show[] }
 

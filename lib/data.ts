@@ -28,9 +28,9 @@ export function createCatalog(base: Date = new Date()): Catalog {
       synopsis: 'A retired mountain rescuer is pulled back for one last climb when a hijacked cable car stalls above Dragon Ridge.' },
   ];
   const theatres = [
-    { id: 't1', name: 'Regal Screens', city: 'Mumbai' },
-    { id: 't2', name: 'Sky Cinema', city: 'Mumbai' },
-    { id: 't3', name: 'Lakeside Multiplex', city: 'Pune' },
+    { id: 't1', name: 'Regal Screens', city: 'Mumbai', amenities: ['M-Ticket', 'Food & Beverage', 'Dolby Atmos'] },
+    { id: 't2', name: 'Sky Cinema', city: 'Mumbai', amenities: ['M-Ticket', 'Recliners', 'Food & Beverage'] },
+    { id: 't3', name: 'Lakeside Multiplex', city: 'Pune', amenities: ['M-Ticket', 'Parking', '4K Laser'] },
   ];
 
   const shows: Show[] = [];

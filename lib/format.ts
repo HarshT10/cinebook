@@ -60,3 +60,9 @@ export function filterMovies<T extends { title: string; genre: string; language:
       (!f.language || m.language === f.language),
   );
 }
+
+/** 24600 -> "24.6K", like vote counts on ticketing apps. */
+export function compactCount(n: number): string {
+  if (n < 1000) return String(n);
+  return `${(Math.round(n / 100) / 10).toString()}K`;
+}
