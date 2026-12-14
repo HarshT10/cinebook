@@ -3,19 +3,20 @@
 Read `CONSTITUTION.md` first; it wins on any conflict. `CLAUDE.md` points here.
 
 ## Project
-CineBook: Node.js (ESM, Node >= 20) booking API plus a vanilla HTML/JS front end. See `PRD.md`.
+CineBook: Next.js (App Router, TypeScript, Node >= 20) booking site. See `PRD.md`.
 
 ## Commands
-- Test: `npm test` (built-in `node:test`, no installs needed)
-- Run: `npm start`, then open http://localhost:3000
+- Test: `npm test` (Vitest) and `npm run typecheck`
+- Run: `npm run dev`, then open http://localhost:3000
 
 ## Layout
-- `src/errors.js` `BookingError`
-- `src/data.js` demo movies, theatres, shows
-- `src/booking.js` pure domain logic (no HTTP, no I/O, injectable clock)
-- `src/server.js` HTTP routing, JSON parsing, static files only
-- `public/` front end (index.html, app.js, style.css)
-- `test/*.test.js` one file per module
+- `lib/errors.ts` `BookingError`
+- `lib/data.ts` demo movies, theatres, shows
+- `lib/booking.ts` pure domain logic (no HTTP, injectable clock)
+- `lib/store.ts` the single in-memory service instance used by routes
+- `app/api/**/route.ts` thin route handlers: parse, call domain, map errors to JSON
+- `app/**/page.tsx`, `components/` UI
+- `test/*.test.ts` one file per module
 
 ## Rules
 - Write the failing test first, run it, see it fail, then implement.

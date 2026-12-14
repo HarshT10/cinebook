@@ -1,2 +1,4 @@
 node_modules/
-ledger.json
+.next/
+next-env.d.ts
+*.tsbuildinfo
