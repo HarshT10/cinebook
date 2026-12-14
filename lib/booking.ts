@@ -18,13 +18,17 @@ export interface Booking {
   refund: number;
 }
 
-export interface SeatView { id: string; tier: 'Premium' | 'Standard'; price: number; booked: boolean }
+export interface SeatView { id: string; tier: 'Premium' | 'Standard'; price: number; booked: boolean; held: boolean }
+
+// Seats reserved for one customer while they check out. Expires after HOLD_MS.
+export interface Hold { id: string; showId: string; seats: string[]; expiresAt: string }
 
 export const ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
 export const SEATS_PER_ROW = 8;
 export const MAX_SEATS_PER_BOOKING = 6;
 export const FEE_PERCENT = 5;
 export const CANCEL_CUTOFF_MS = 2 * 60 * 60 * 1000;
+export const HOLD_MS = 5 * 60 * 1000;
 const PREMIUM_ROWS = ['A', 'B'];
 const PREMIUM_PRICE = 300;
 const STANDARD_PRICE = 200;
@@ -50,6 +54,7 @@ export function priceBreakdown(subtotal: number): { subtotal: number; fee: numbe
 export class BookingService {
   private bookings = new Map<string, Booking>();
   private taken = new Map<string, Set<string>>(); // showId -> booked seat ids
+  private holds = new Map<string, Hold>(); // holdId -> active hold
   private counter = 0;
 
   constructor(
@@ -80,7 +85,7 @@ export class BookingService {
           startsAt: s.startsAt,
           theatreName: theatre.name,
           city: theatre.city,
-          seatsLeft: TOTAL_SEATS - this.takenSet(s.id).size,
+          seatsLeft: TOTAL_SEATS - this.takenSet(s.id).size - this.heldSet(s.id).size,
         };
       });
   }
@@ -88,44 +93,59 @@ export class BookingService {
   getSeatMap(showId: string) {
     const show = this.showOrThrow(showId);
     const taken = this.takenSet(show.id);
+    const held = this.heldSet(show.id);
     const rows = ROWS.map((row) => ({
       row,
       seats: Array.from({ length: SEATS_PER_ROW }, (_, i): SeatView => {
         const id = `${row}${i + 1}`;
-        return { id, ...seatInfo(id)!, booked: taken.has(id) };
+        return { id, ...seatInfo(id)!, booked: taken.has(id), held: held.has(id) };
       }),
     }));
     return { showId: show.id, startsAt: show.startsAt, rows };
   }
 
-  book(input: { showId: string; seats: string[]; name: string; email: string }): Booking {
+  // Reserve seats for HOLD_MS while the customer checks out. Others see them as unavailable.
+  hold(input: { showId: string; seats: string[] }): Hold {
+    const show = this.showOrThrow(input.showId);
+    const { seats } = this.validateSeats(show, input.seats);
+    this.assertFree(show.id, seats);
+    const hold: Hold = {
+      id: crypto.randomUUID(), // unguessable, so nobody can release someone else's hold
+      showId: show.id,
+      seats,
+      expiresAt: new Date(this.now().getTime() + HOLD_MS).toISOString(),
+    };
+    this.holds.set(hold.id, hold);
+    return { ...hold, seats: [...seats] };
+  }
+
+  releaseHold(holdId: string): void {
+    this.purgeExpiredHolds();
+    if (!this.holds.delete(holdId)) throw new BookingError('NOT_FOUND', 'Hold not found or already expired');
+  }
+
+  book(input: { showId: string; seats: string[]; name: string; email: string; holdId?: string }): Booking {
     const show = this.showOrThrow(input.showId);
     const name = (input.name ?? '').trim();
     const email = (input.email ?? '').trim();
     if (!name) throw new BookingError('INVALID', 'Name is required');
     if (!EMAIL.test(email)) throw new BookingError('INVALID', 'A valid email is required');
-    if (this.startMs(show) <= this.now().getTime()) {
-      throw new BookingError('INVALID', 'This show has already started');
-    }
+    const { seats, infos } = this.validateSeats(show, input.seats);
 
-    const seats = (input.seats ?? []).map((s) => String(s).trim().toUpperCase());
-    if (seats.length === 0) throw new BookingError('INVALID', 'Select at least one seat');
-    if (seats.length > MAX_SEATS_PER_BOOKING) {
-      throw new BookingError('INVALID', `You can book at most ${MAX_SEATS_PER_BOOKING} seats at once`);
+    if (input.holdId !== undefined) {
+      const hold = this.holds.get(input.holdId); // purged in validateSeats, so expired holds are gone
+      if (!hold) throw new BookingError('EXPIRED', 'Your seat hold has expired. Please pick your seats again.');
+      const sameSeats = hold.seats.length === seats.length && seats.every((s) => hold.seats.includes(s));
+      if (hold.showId !== show.id || !sameSeats) throw new BookingError('INVALID', 'Seats do not match your hold');
     }
-    if (new Set(seats).size !== seats.length) throw new BookingError('INVALID', 'Duplicate seats in request');
-    const infos = seats.map((s) => seatInfo(s));
-    const bad = seats.filter((_, i) => !infos[i]);
-    if (bad.length) throw new BookingError('INVALID', `Unknown seat(s): ${bad.join(', ')}`);
-
     // Validate everything before changing state, so a failure books nothing.
-    const taken = this.takenSet(show.id);
-    const clash = seats.filter((s) => taken.has(s));
-    if (clash.length) throw new BookingError('CONFLICT', `Seat(s) already booked: ${clash.join(', ')}`);
+    this.assertFree(show.id, seats, input.holdId);
 
+    const taken = this.takenSet(show.id);
     const subtotal = infos.reduce((sum, i) => sum + i!.price, 0);
     const { fee, total } = priceBreakdown(subtotal);
     seats.forEach((s) => taken.add(s));
+    if (input.holdId !== undefined) this.holds.delete(input.holdId);
     this.counter += 1;
     const booking: Booking = {
       id: `BK${String(this.counter).padStart(4, '0')}`,
@@ -171,6 +191,49 @@ export class BookingService {
     b.status = 'CANCELLED';
     b.refund = b.subtotal; // the convenience fee is non-refundable
     return { ...b };
+  }
+
+  // Shared by hold() and book(): normalise and check the requested seats. Also clears expired holds.
+  private validateSeats(show: Show, rawSeats: string[]) {
+    this.purgeExpiredHolds();
+    if (this.startMs(show) <= this.now().getTime()) {
+      throw new BookingError('INVALID', 'This show has already started');
+    }
+    const seats = (rawSeats ?? []).map((s) => String(s).trim().toUpperCase());
+    if (seats.length === 0) throw new BookingError('INVALID', 'Select at least one seat');
+    if (seats.length > MAX_SEATS_PER_BOOKING) {
+      throw new BookingError('INVALID', `You can book at most ${MAX_SEATS_PER_BOOKING} seats at once`);
+    }
+    if (new Set(seats).size !== seats.length) throw new BookingError('INVALID', 'Duplicate seats in request');
+    const infos = seats.map((s) => seatInfo(s));
+    const bad = seats.filter((_, i) => !infos[i]);
+    if (bad.length) throw new BookingError('INVALID', `Unknown seat(s): ${bad.join(', ')}`);
+    return { seats, infos };
+  }
+
+  // Seats must be neither booked nor held by anyone else (the caller's own hold is allowed).
+  private assertFree(showId: string, seats: string[], ownHoldId?: string): void {
+    const taken = this.takenSet(showId);
+    const booked = seats.filter((s) => taken.has(s));
+    if (booked.length) throw new BookingError('CONFLICT', `Seat(s) already booked: ${booked.join(', ')}`);
+    const held = this.heldSet(showId, ownHoldId);
+    const busy = seats.filter((s) => held.has(s));
+    if (busy.length) throw new BookingError('CONFLICT', `Seat(s) being held by another customer: ${busy.join(', ')}`);
+  }
+
+  // Holds expire lazily: every read/write first drops holds whose time is up.
+  private purgeExpiredHolds(): void {
+    const nowMs = this.now().getTime();
+    for (const [id, h] of this.holds) if (Date.parse(h.expiresAt) <= nowMs) this.holds.delete(id);
+  }
+
+  private heldSet(showId: string, exceptHoldId?: string): Set<string> {
+    this.purgeExpiredHolds();
+    const set = new Set<string>();
+    for (const h of this.holds.values()) {
+      if (h.showId === showId && h.id !== exceptHoldId) h.seats.forEach((s) => set.add(s));
+    }
+    return set;
   }
 
   private inCity(show: Show, city?: string): boolean {

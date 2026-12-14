@@ -10,7 +10,7 @@ Booking cinema seats by phone or at the counter is slow, and people end up in ba
 ## Features
 1. **Browse**: list movies and filter by city; see showtimes per movie and theatre.
 2. **Seat map**: live map per show with price tiers (Premium rows A-B, Standard rows C-F) and booked seats disabled.
-3. **Book seats**: choose up to 6 seats, enter name and email, get a price breakdown (subtotal + 5% convenience fee) and a booking ID. No double booking, ever.
+3. **Book seats**: choose up to 6 seats; clicking Pay holds them for 5 minutes (with a visible countdown) while you enter name and email; get a price breakdown (subtotal + 5% convenience fee) and a booking ID. No double booking, ever.
 4. **Look up a booking**: retrieve a booking by ID.
 5. **Cancel**: cancel until 2 hours before showtime; seats are released and the ticket price is refunded (fee is non-refundable).
 

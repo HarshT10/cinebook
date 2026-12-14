@@ -4,7 +4,7 @@ A small movie ticket booking website built with **Next.js** (App Router, TypeScr
 
 Browse movies by city → pick a showtime → choose seats on a live seat map → book and get a booking ID → look it up or cancel it later.
 
-![tests](https://img.shields.io/badge/tests-63%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-83%20passing-brightgreen)
 
 ### UI tour
 
@@ -36,11 +36,12 @@ Data is demo data held **in memory**. Showtimes are generated at 10:00, 13:30, 1
 ## Run the tests
 
 ```bash
-npm test             # 63 Vitest tests: domain logic, API route handlers, demo data, display helpers
+npm test             # 83 Vitest tests: domain logic, API route handlers, demo data, display helpers
 npm run typecheck    # TypeScript, no emit
 ```
 
 - `test/booking.test.ts`: business rules (browse, seat map, booking, cancellation) with a **fixed fake clock**
+- `test/holds.test.ts`: seat holds: creating, blocking others, expiring after 5 minutes (fake clock), booking with and releasing a hold
 - `test/api.test.ts`: calls the real Next.js route handlers with `Request` objects and checks status codes and JSON
 - `test/data.test.ts`: demo showtimes are in the future, at real slot times, and cover every movie and city
 - `test/format.test.ts`: UI helpers (Today/Tomorrow labels, grouping, availability) and the shared `priceBreakdown`
@@ -52,19 +53,22 @@ CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every pull 
 
 - Seats: rows A-F × 8. Rows A-B are **Premium ₹300**; rows C-F are **Standard ₹200**.
 - Up to **6 seats** per booking. Booking is **all-or-nothing**: if any seat is taken, nothing is booked (HTTP 409).
+- Clicking **Pay** places a **5-minute hold** on your seats. Other customers see them as "On hold" and can't pick them. Closing checkout (or the tab) releases the hold; if the timer runs out the seats are freed and booking with that hold returns **410 Gone**.
 - Price = ticket subtotal + **5% convenience fee**.
 - Cancel up to **2 hours** before the show. Ticket price refunded, fee kept.
 
 ## API
 
-| Method | Path                                             | Success                     | Errors                                   |
-| ------ | ------------------------------------------------ | --------------------------- | ---------------------------------------- |
-| GET    | `/api/movies?city=Pune`                          | `{ movies, cities }`        | none                                     |
-| GET    | `/api/movies/:id/shows?city=`                    | `{ shows }`                 | 404 unknown movie                        |
-| GET    | `/api/shows/:id/seats`                           | seat map                    | 404 unknown show                         |
-| POST   | `/api/bookings` `{showId, seats[], name, email}` | 201 `{ booking }`           | 400 invalid, 404 show, 409 seat taken    |
-| GET    | `/api/bookings/:id`                              | `{ booking }`               | 404                                      |
-| POST   | `/api/bookings/:id/cancel`                       | `{ booking }` with `refund` | 404, 409 already cancelled, 422 too late |
+| Method | Path                                                      | Success                        | Errors                                                          |
+| ------ | --------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
+| GET    | `/api/movies?city=Pune`                                   | `{ movies, cities }`           | none                                                            |
+| GET    | `/api/movies/:id/shows?city=`                             | `{ shows }`                    | 404 unknown movie                                               |
+| GET    | `/api/shows/:id/seats`                                    | seat map                       | 404 unknown show                                                |
+| POST   | `/api/holds` `{showId, seats[]}`                          | 201 `{ hold }` (id, expiresAt) | 400 invalid, 404 show, 409 seat taken or held                   |
+| DELETE | `/api/holds/:id`                                          | `{ released: true }`           | 404 unknown or expired                                          |
+| POST   | `/api/bookings` `{showId, seats[], name, email, holdId?}` | 201 `{ booking }`              | 400 invalid, 404 show, 409 seat taken or held, 410 hold expired |
+| GET    | `/api/bookings/:id`                                       | `{ booking }`                  | 404                                                             |
+| POST   | `/api/bookings/:id/cancel`                                | `{ booking }` with `refund`    | 404, 409 already cancelled, 422 too late                        |
 
 Errors always look like `{ "error": "readable message", "code": "CONFLICT" }`.
 
@@ -100,4 +104,4 @@ Two identical production environments, **Blue** (live) and **Green** (idle), sit
 6. **Roll back if needed.** Point traffic back to Blue, which is still running the previous version, so rollback takes seconds.
 7. **Retire.** Once Green is stable, Blue becomes the idle environment for the next release.
 
-**Prerequisite before this is safe for real:** bookings are currently in memory, so each environment has its own data, and switching would "lose" bookings. Before a real blue-green rollout, move bookings to a **shared database** that both environments use (with a unique constraint on show + seat; see DECISIONS D3), and keep schema changes backward-compatible so Blue can still run if you roll back.
+**Prerequisite before this is safe for real:** bookings are currently in memory, so each environment has its own data, and switching would "lose" bookings. Before a real blue-green rollout, move bookings to a **shared database** that both environments use (with a unique constraint on show + seat, and holds stored there too; see DECISIONS D2), and keep schema changes backward-compatible so Blue can still run if you roll back.

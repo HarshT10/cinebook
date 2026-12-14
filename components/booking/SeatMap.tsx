@@ -1,6 +1,6 @@
 'use client';
 
-import { Armchair } from 'lucide-react';
+import { Armchair, Clock } from 'lucide-react';
 import type { SeatMap as SeatMapData, SeatView } from '@/lib/client';
 import { rupees } from '@/lib/client';
 import { cn } from '@/lib/utils';
@@ -9,24 +9,29 @@ const AISLE_AFTER = 4;
 
 function Seat({ seat, picked, onToggle }: { seat: SeatView; picked: boolean; onToggle: (s: SeatView) => void }) {
   const premium = seat.tier === 'Premium';
+  // "held" = someone else is checking out with this seat right now. Your own picks always win the styling.
+  const heldByOther = seat.held && !picked;
+  const free = !seat.booked && !heldByOther;
+  const status = seat.booked ? 'already booked' : heldByOther ? 'held by another customer' : '';
   return (
     <button
       type="button"
-      disabled={seat.booked}
+      disabled={!free && !picked}
       onClick={() => onToggle(seat)}
       aria-pressed={picked}
-      aria-label={`Seat ${seat.id}, ${seat.tier}, ${rupees(seat.price)}${seat.booked ? ', already booked' : ''}`}
-      title={seat.booked ? `${seat.id} · booked` : `${seat.id} · ${seat.tier} · ${rupees(seat.price)}`}
+      aria-label={`Seat ${seat.id}, ${seat.tier}, ${rupees(seat.price)}${status ? `, ${status}` : ''}`}
+      title={status ? `${seat.id} · ${status}` : `${seat.id} · ${seat.tier} · ${rupees(seat.price)}`}
       className={cn(
         'relative grid size-8 place-items-center rounded-t-lg rounded-b-sm border text-[10px] font-medium sm:size-9',
         'transition-all duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
         seat.booked && 'cursor-not-allowed border-transparent bg-muted text-muted-foreground/30',
-        !seat.booked && !picked && premium && 'border-amber-400/60 text-amber-200/80 hover:-translate-y-0.5 hover:bg-amber-400/15',
-        !seat.booked && !picked && !premium && 'border-emerald-400/50 text-emerald-200/80 hover:-translate-y-0.5 hover:bg-emerald-400/15',
+        heldByOther && !seat.booked && 'cursor-not-allowed border-dashed border-sky-400/50 bg-sky-400/5 text-sky-300/50',
+        free && !picked && premium && 'border-amber-400/60 text-amber-200/80 hover:-translate-y-0.5 hover:bg-amber-400/15',
+        free && !picked && !premium && 'border-emerald-400/50 text-emerald-200/80 hover:-translate-y-0.5 hover:bg-emerald-400/15',
         picked && 'animate-seat-pop border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/40',
       )}
     >
-      {seat.booked ? '✕' : seat.id.slice(1)}
+      {seat.booked ? '✕' : heldByOther ? <Clock className="size-3" /> : seat.id.slice(1)}
     </button>
   );
 }
@@ -81,6 +86,7 @@ export function SeatMap({ map, picked, onToggle }: {
         <Legend className="border-amber-400/60" label="Premium" />
         <Legend className="border-emerald-400/50" label="Standard" />
         <Legend className="border-primary bg-primary" label="Selected" />
+        <Legend className="border-dashed border-sky-400/50 bg-sky-400/5" label="On hold" />
         <Legend className="border-transparent bg-muted" label="Booked" />
         <span className="flex items-center gap-1.5"><Armchair className="size-3.5" /> Max 6 per booking</span>
       </div>

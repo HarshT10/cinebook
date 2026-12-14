@@ -5,10 +5,10 @@ import { Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MAX_SEATS_PER_BOOKING } from '@/lib/booking';
+import { HOLD_MS, MAX_SEATS_PER_BOOKING } from '@/lib/booking';
 import {
   api, ApiError, postJson,
-  type Booking, type Movie, type SeatMap as SeatMapData, type SeatView, type ShowDetails, type ShowItem,
+  type Booking, type Hold, type Movie, type SeatMap as SeatMapData, type SeatView, type ShowDetails, type ShowItem,
 } from '@/lib/client';
 import { dayLabel, timeLabel } from '@/lib/format';
 import { BookingBar } from './booking/BookingBar';
@@ -50,6 +50,8 @@ export default function CineBook() {
   const [picked, setPicked] = useState<string[]>([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The active seat hold while checking out, with a local deadline for the countdown.
+  const [hold, setHold] = useState<(Hold & { deadline: number }) | null>(null);
   const [success, setSuccess] = useState<{ booking: Booking; show: ShowDetails } | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [lastBookingId, setLastBookingId] = useState('');
@@ -131,7 +133,7 @@ export default function CineBook() {
   }, [show]);
 
   const toggleSeat = (seat: SeatView) => {
-    if (seat.booked) return;
+    if (seat.booked || seat.held) return;
     setPicked((p) => {
       if (p.includes(seat.id)) return p.filter((x) => x !== seat.id);
       if (p.length >= MAX_SEATS_PER_BOOKING) {
@@ -145,12 +147,70 @@ export default function CineBook() {
   const allSeats = seatMap?.rows.flatMap((r) => r.seats) ?? [];
   const subtotal = picked.reduce((sum, id) => sum + (allSeats.find((s) => s.id === id)?.price ?? 0), 0);
 
-  const confirm = async (guest: { name: string; email: string }) => {
-    if (!show || !movie) return;
+  // Drop picked seats that are no longer free and tell the user why.
+  const recoverFromLostSeats = async (showId: string, message: string) => {
+    setCheckoutOpen(false);
+    setHold(null);
+    const map = await refreshSeats(showId).catch(() => null);
+    if (map) {
+      const gone = new Set(map.rows.flatMap((r) => r.seats).filter((s) => s.booked || s.held).map((s) => s.id));
+      setPicked((p) => p.filter((id) => !gone.has(id)));
+    }
+    toast.error(message, { description: 'We refreshed the seat map. Please check your seats.' });
+  };
+
+  const releaseHold = (holdId: string, keepalive = false) =>
+    fetch(`/api/holds/${holdId}`, { method: 'DELETE', keepalive }).catch(() => undefined);
+
+  // "Pay" reserves the seats for HOLD_MS so nobody can take them during checkout.
+  const proceed = async () => {
+    if (!show) return;
     setBusy(true);
     try {
-      const { booking } = await postJson<{ booking: Booking }>('/api/bookings', { showId: show.id, seats: picked, ...guest });
+      const { hold: h } = await postJson<{ hold: Hold }>('/api/holds', { showId: show.id, seats: picked });
+      // Count down on the local clock from when the hold arrived, 1s early so we never outlive the server's hold.
+      setHold({ ...h, deadline: Date.now() + HOLD_MS - 1000 });
+      setCheckoutOpen(true);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'CONFLICT') await recoverFromLostSeats(show.id, e.message);
+      else toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // User closed checkout without booking: give the seats back straight away.
+  const closeCheckout = (open: boolean) => {
+    if (open) return;
+    setCheckoutOpen(false);
+    if (hold) releaseHold(hold.id).then(() => show && refreshSeats(show.id).catch(() => undefined));
+    setHold(null);
+  };
+
+  const onHoldExpired = useCallback(() => {
+    setCheckoutOpen(false);
+    setHold(null);
+    toast.warning('Your 5-minute seat hold ran out', { description: 'The seats were released. Pick them again to continue.' });
+    if (show) refreshSeats(show.id).catch(() => undefined);
+  }, [show, refreshSeats]);
+
+  // If the tab is closed mid-checkout, release the hold instead of blocking seats for 5 minutes.
+  useEffect(() => {
+    if (!hold) return;
+    const onLeave = () => releaseHold(hold.id, true);
+    window.addEventListener('pagehide', onLeave);
+    return () => window.removeEventListener('pagehide', onLeave);
+  }, [hold]);
+
+  const confirm = async (guest: { name: string; email: string }) => {
+    if (!show || !movie || !hold) return;
+    setBusy(true);
+    try {
+      const { booking } = await postJson<{ booking: Booking }>('/api/bookings', {
+        showId: show.id, seats: hold.seats, holdId: hold.id, ...guest,
+      });
       setCheckoutOpen(false);
+      setHold(null);
       setPicked([]);
       setLastBookingId(booking.id);
       setSuccess({
@@ -159,18 +219,8 @@ export default function CineBook() {
       });
       await Promise.all([refreshSeats(show.id), loadShows(movie, city)]);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'CONFLICT') {
-        // Someone beat us to a seat: show the truth and keep the seats that are still free.
-        setCheckoutOpen(false);
-        const map = await refreshSeats(show.id).catch(() => null);
-        if (map) {
-          const booked = new Set(map.rows.flatMap((r) => r.seats).filter((s) => s.booked).map((s) => s.id));
-          setPicked((p) => p.filter((id) => !booked.has(id)));
-        }
-        toast.error(e.message, { description: 'We refreshed the seat map. Please pick again.' });
-      } else {
-        toast.error(errorMessage(e));
-      }
+      if (e instanceof ApiError && (e.code === 'EXPIRED' || e.code === 'CONFLICT')) await recoverFromLostSeats(show.id, e.message);
+      else toast.error(errorMessage(e)); // e.g. a bad email: keep the dialog (and the hold) open to fix it
     } finally {
       setBusy(false);
     }
@@ -239,12 +289,14 @@ export default function CineBook() {
         )}
       </main>
 
-      <BookingBar seats={picked} subtotal={subtotal} onClear={() => setPicked([])} onProceed={() => setCheckoutOpen(true)} />
+      <BookingBar seats={picked} subtotal={subtotal} onClear={() => setPicked([])} onProceed={proceed} busy={busy} />
 
       {movie && show && (
         <CheckoutDialog
           open={checkoutOpen}
-          onOpenChange={setCheckoutOpen}
+          onOpenChange={closeCheckout}
+          deadline={hold?.deadline ?? null}
+          onExpire={onHoldExpired}
           movieTitle={movie.title}
           show={show}
           seats={picked}

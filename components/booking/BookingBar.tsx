@@ -1,13 +1,13 @@
 'use client';
 
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { priceBreakdown } from '@/lib/booking';
 import { rupees } from '@/lib/client';
 
 // Sticky summary that slides up once seats are selected.
-export function BookingBar({ seats, subtotal, onClear, onProceed }: {
-  seats: string[]; subtotal: number; onClear: () => void; onProceed: () => void;
+export function BookingBar({ seats, subtotal, busy = false, onClear, onProceed }: {
+  seats: string[]; subtotal: number; busy?: boolean; onClear: () => void; onProceed: () => void;
 }) {
   if (seats.length === 0) return null;
   const { total } = priceBreakdown(subtotal);
@@ -21,8 +21,8 @@ export function BookingBar({ seats, subtotal, onClear, onProceed }: {
         <Button variant="ghost" size="icon" onClick={onClear} aria-label="Clear selection">
           <X className="size-4" />
         </Button>
-        <Button size="lg" className="h-11 gap-2 px-5 text-base shadow-lg shadow-primary/30" onClick={onProceed}>
-          Pay {rupees(total)} <ArrowRight className="size-4" />
+        <Button size="lg" className="h-11 gap-2 px-5 text-base shadow-lg shadow-primary/30" onClick={onProceed} disabled={busy}>
+          Pay {rupees(total)} {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
         </Button>
       </div>
     </div>

@@ -11,6 +11,7 @@ export async function POST(req: Request) {
       seats: b.seats.map(String),
       name: String(b.name ?? ''),
       email: String(b.email ?? ''),
+      holdId: b.holdId === undefined ? undefined : String(b.holdId),
     });
     return { booking };
   }, 201);
