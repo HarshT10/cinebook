@@ -44,12 +44,6 @@ export function SeatMap({ map, picked, onToggle }: {
 }) {
   return (
     <div className="space-y-6">
-      {/* Curved, glowing screen */}
-      <div className="relative mx-auto w-full max-w-lg pt-2">
-        <div className="animate-screen-glow h-10 rounded-[50%/100%_100%_0_0] border-t-4 border-primary/80 bg-gradient-to-b from-primary/25 to-transparent shadow-[0_-12px_40px_-8px] shadow-primary/60" />
-        <p className="-mt-6 text-center text-[10px] tracking-[0.4em] text-muted-foreground uppercase">Screen this way</p>
-      </div>
-
       <div className="overflow-x-auto pb-2">
         <div className="mx-auto w-max space-y-2">
           {map.rows.map((r, ri) => (
@@ -74,6 +68,13 @@ export function SeatMap({ map, picked, onToggle }: {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Screen at the bottom, like a real seat plan: row A is the back row.
+          Curved so its ends point up toward the audience, with light glowing up onto the seats. */}
+      <div className="relative mx-auto w-full max-w-lg pt-2">
+        <div className="animate-screen-glow h-10 rounded-[50%/0_0_100%_100%] border-b-4 border-primary/80 bg-gradient-to-t from-primary/25 to-transparent shadow-[0_12px_40px_-8px] shadow-primary/60" />
+        <p className="mt-3 text-center text-[10px] tracking-[0.4em] text-muted-foreground uppercase">All eyes this way · Screen</p>
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
