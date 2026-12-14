@@ -37,7 +37,7 @@ describe('browse', () => {
   it('lists shows for a movie with theatre and seats left', () => {
     const shows = svc.listShows('m1');
     expect(shows).toHaveLength(2);
-    expect(shows[0]).toMatchObject({ id: 's1', theatreName: 'Grand Cinema', city: 'Mumbai', seatsLeft: 48 });
+    expect(shows[0]).toMatchObject({ id: 's1', theatreId: 't1', theatreName: 'Grand Cinema', city: 'Mumbai', amenities: [], seatsLeft: 48 });
   });
   it('filters shows by city', () => {
     expect(svc.listShows('m1', 'Pune').map((s) => s.id)).toEqual(['s2']);
