@@ -7,6 +7,8 @@ import { GET as getSeats } from '@/app/api/shows/[id]/seats/route';
 import { POST as postBooking } from '@/app/api/bookings/route';
 import { GET as getBooking } from '@/app/api/bookings/[id]/route';
 import { POST as cancelBooking } from '@/app/api/bookings/[id]/cancel/route';
+import { POST as postHold } from '@/app/api/holds/route';
+import { DELETE as deleteHold } from '@/app/api/holds/[id]/route';
 import { NOW, catalog } from './fixtures';
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -95,5 +97,36 @@ describe('api: cancel', () => {
     await postBooking(post({ ...valid, showId: 's2' }));
     const res = await cancelBooking(new Request('http://x', { method: 'POST' }), ctx('BK0001'));
     expect(res.status).toBe(422);
+  });
+});
+
+describe('api: holds', () => {
+  const holdReq = (body: unknown) =>
+    new Request('http://x/api/holds', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('POST /api/holds creates a hold (201)', async () => {
+    const res = await postHold(holdReq({ showId: 's1', seats: ['A1'] }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).hold.seats).toEqual(['A1']);
+  });
+  it('holding a held seat returns 409', async () => {
+    await postHold(holdReq({ showId: 's1', seats: ['A1'] }));
+    expect((await postHold(holdReq({ showId: 's1', seats: ['A1'] }))).status).toBe(409);
+  });
+  it('DELETE /api/holds/:id releases the hold', async () => {
+    const { hold } = await (await postHold(holdReq({ showId: 's1', seats: ['A1'] }))).json();
+    expect((await deleteHold(new Request('http://x', { method: 'DELETE' }), ctx(hold.id))).status).toBe(200);
+    expect((await postHold(holdReq({ showId: 's1', seats: ['A1'] }))).status).toBe(201);
+  });
+  it('booking with an unknown hold returns 410', async () => {
+    expect((await postBooking(post({ ...valid, holdId: 'gone' }))).status).toBe(410);
+  });
+  it('booking with the hold succeeds', async () => {
+    const { hold } = await (await postHold(holdReq({ showId: 's1', seats: ['A1', 'A2'] }))).json();
+    expect((await postBooking(post({ ...valid, holdId: hold.id }))).status).toBe(201);
   });
 });
