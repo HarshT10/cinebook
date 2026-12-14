@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createCatalog, SHOW_SLOTS } from '@/lib/data';
 
-const BASE = new Date(2030, 0, 1, 22, 20); // late evening: today's slots are over
+const BASE = new Date('2030-01-01T22:20:00+05:30'); // late evening in India: today's slots are over
 const catalog = createCatalog(BASE);
-const hhmm = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+// Slot times are cinema (IST) times, so check them in IST whatever timezone the tests run in.
+const hhmm = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 
 describe('demo data', () => {
   it('only creates shows in the future', () => {
@@ -33,5 +32,17 @@ describe('demo movie details', () => {
       expect(['U', 'UA', 'A']).toContain(m.certificate);
       expect(m.synopsis?.length ?? 0).toBeGreaterThan(20);
     }
+  });
+  it('gives every movie a rating out of 10, a vote count and a tagline', () => {
+    for (const m of catalog.movies) {
+      expect(m.rating).toBeGreaterThan(0);
+      expect(m.rating).toBeLessThanOrEqual(10);
+      expect(m.votes).toBeGreaterThan(0);
+      expect(m.tagline?.length ?? 0).toBeGreaterThan(5);
+    }
+  });
+  it('starts the first slot of the next day at 10:00 IST', () => {
+    const first = catalog.shows.map((s) => s.startsAt).sort()[0];
+    expect(first).toBe('2030-01-02T04:30:00.000Z');
   });
 });

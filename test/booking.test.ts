@@ -45,6 +45,10 @@ describe('browse', () => {
   it('unknown movie is NOT_FOUND', () => {
     expect(codeOf(() => svc.listShows('nope'))).toBe('NOT_FOUND');
   });
+  it('getMovie returns one movie or NOT_FOUND', () => {
+    expect(svc.getMovie('m2').title).toBe('Monsoon Love');
+    expect(codeOf(() => svc.getMovie('nope'))).toBe('NOT_FOUND');
+  });
 });
 
 describe('seat map', () => {
@@ -148,7 +152,7 @@ describe('cancel', () => {
   });
   it('describeShow returns movie title, theatre, city and time', () => {
     expect(svc.describeShow('s1')).toEqual({
-      showId: 's1', movieTitle: 'Space Run', theatreName: 'Grand Cinema', city: 'Mumbai',
+      showId: 's1', movieId: 'm1', movieTitle: 'Space Run', durationMin: 120, theatreName: 'Grand Cinema', city: 'Mumbai',
       startsAt: '2030-01-01T18:00:00Z',
     });
   });
