@@ -16,11 +16,23 @@ Options the AI agent suggested, the choice made, and why.
 
 | Option                                                                  | Notes                                                                                                        |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Validate everything, then commit, in one synchronous in-memory call** | Simple. Safe in one Node process because `book()` never awaits, so two requests cannot interleave inside it. |
-| Temporary seat "holds" that expire after N minutes (like real sites)    | Better UX during payment, but adds timers and state. Out of scope with no real payment step.                 |
+| Validate everything, then commit, in one synchronous in-memory call     | Simple. Safe in one Node process because `book()` never awaits, so two requests cannot interleave inside it. |
+| **Temporary seat "holds" that expire after N minutes (like real sites)** | Better UX: your seats can't be taken while you fill in checkout. Adds expiry logic and two endpoints.       |
 | Database with a unique constraint on (show, seat)                       | Correct across many server instances, but a database is a non-goal in `PRD.md`.                              |
 
-**Chosen: validate-then-commit in memory.** Why: it meets the "never sell a seat twice" rule for a single instance with the least code, and the all-or-nothing behaviour is covered by tests. **Known limit:** bookings live in memory, so they are lost on restart and not shared between instances. A real deployment (see the blue-green plan in the README) needs the database option.
+**First chosen: validate-then-commit in memory**, because it met the "never sell a seat twice" rule with the least code.
+
+**Changed to: 5-minute seat holds, on top of validate-then-commit.** Why: without holds, someone could take your seat while you were typing your email, and you would only find out when you clicked Confirm. With holds, clicking **Pay** reserves the seats, checkout shows a countdown, and others see the seats as "On hold".
+
+How it works:
+- **Lazy expiry instead of timers:** every request first drops holds whose time is up, using the injected clock. There are no `setTimeout`s to leak, and tests can jump the clock past 5 minutes instantly.
+- **Unguessable hold ids** (`crypto.randomUUID()`), so nobody can release or use someone else's hold.
+- **410 Gone** for an expired (or unknown) hold: the hold no longer exists, which is different from 409 (the seat is taken).
+- **The UI counts down on its own clock from when the hold arrived, 1 second early**, so a slightly wrong computer clock can't make the timer outlive the server's hold.
+- **Releasing:** closing checkout releases the hold right away; closing the tab sends a `keepalive` DELETE.
+- **Direct booking without a hold still works for API clients,** and it still respects other people's holds.
+
+**Known limits:** there are no accounts, so one person could keep re-holding seats to block them. Real sites tie holds to a logged-in user and cap holds per user. Everything is still in memory. **Known limit:** bookings live in memory, so they are lost on restart and not shared between instances. A real deployment (see the blue-green plan in the README) needs the database option.
 
 ## D3: Money
 
