@@ -26,3 +26,12 @@ describe('demo data', () => {
     expect(new Set(catalog.shows.map((s) => s.id)).size).toBe(catalog.shows.length);
   });
 });
+
+describe('demo movie details', () => {
+  it('gives every movie an age certificate and a synopsis', () => {
+    for (const m of catalog.movies) {
+      expect(['U', 'UA', 'A']).toContain(m.certificate);
+      expect(m.synopsis?.length ?? 0).toBeGreaterThan(20);
+    }
+  });
+});
