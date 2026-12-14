@@ -40,3 +40,10 @@ On Node 24 this fails with `Cannot find module '...\MHL Assignment\test'`, becau
 The agent wrote `tsconfig.json` with `"jsx": "preserve"`. Running `next build` silently rewrote it to `"jsx": "react-jsx"` and added `"allowJs": true`, and that change was swept into the commit `feat: add booking UI`.
 **How it was caught:** by reading the commit diff (`git show HEAD -- tsconfig.json`) before moving on. The change itself is correct (it is what Next.js 16 requires), but it belonged in its own commit with an explanation.
 **Lesson:** review `git status` and the diff before every commit, especially after running tools that generate or rewrite files.
+
+### Mistake C: a tool quietly rewrote the agent rules file
+The first time the agent ran `npm run dev`, Next.js 16 appended two sections to **our** `AGENTS.md`: "This is NOT the Next.js you know" and "Next.js upgrade reminders". Nobody asked for that. Because `AGENTS.md` is the file AI agents treat as instructions, any tool that writes to it is effectively changing the agent's rules without review. The agent should have expected this side effect when it chose to run a framework dev server.
+
+**How it was caught:** the dev server's startup log said `Generated AGENTS.md for AI agents`. The agent ran `git status` and `git diff AGENTS.md` before handing over, found 18 new lines, and asked instead of committing them.
+**Fix:** `next.config.ts` now sets `agentRules: false` and `experimental.agentUpgrade: false` (names confirmed in `node_modules/next/dist/server/lib/start-server.js`, not guessed). `AGENTS.md` was restored with `git checkout`. Running `next dev` again left `AGENTS.md` unchanged.
+**Lesson:** treat rules files like code. Check `git status` after running any generator or dev server, and don't let tools edit agent instructions behind your back.
