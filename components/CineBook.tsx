@@ -1,231 +1,268 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking';
+import {
+  api, ApiError, postJson,
+  type Booking, type Movie, type SeatMap as SeatMapData, type SeatView, type ShowDetails, type ShowItem,
+} from '@/lib/client';
+import { dayLabel, timeLabel } from '@/lib/format';
+import { BookingBar } from './booking/BookingBar';
+import { CheckoutDialog } from './booking/CheckoutDialog';
+import { Header } from './booking/Header';
+import { ManageBookingDialog } from './booking/ManageBookingDialog';
+import { MovieGrid } from './booking/MovieGrid';
+import { MoviePoster } from './booking/MoviePoster';
+import { SeatMap } from './booking/SeatMap';
+import { ShowPicker } from './booking/ShowPicker';
+import { Stepper } from './booking/Stepper';
+import { SuccessDialog } from './booking/SuccessDialog';
 
-type Movie = { id: string; title: string; language: string; genre: string; durationMin: number };
-type ShowItem = { id: string; startsAt: string; theatreName: string; city: string; seatsLeft: number };
-type Seat = { id: string; tier: string; price: number; booked: boolean };
-type SeatMap = { showId: string; startsAt: string; rows: { row: string; seats: Seat[] }[] };
-type Booking = {
-  id: string; showId: string; seats: string[]; name: string; subtotal: number; fee: number;
-  total: number; status: 'CONFIRMED' | 'CANCELLED'; refund: number;
-};
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
-const MAX_SEATS = 6;
-const FEE_PERCENT = 5;
-const rupees = (n: number) => `₹${n}`;
-const when = (iso: string) =>
-  new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-// Shared fetch helper: returns data or throws Error with the server's message.
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
-  return body as T;
+function Section({ id, step, title, children, sectionRef }: {
+  id: string; step: number; title: React.ReactNode; children: React.ReactNode; sectionRef?: React.Ref<HTMLElement>;
+}) {
+  return (
+    <section id={id} ref={sectionRef} className="scroll-mt-24 animate-in fade-in slide-in-from-bottom-8 duration-700">
+      <h2 className="mb-4 flex items-center gap-3 text-xl font-semibold tracking-tight">
+        <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-sm text-primary">{step}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
 }
 
 export default function CineBook() {
   const [cities, setCities] = useState<string[]>([]);
   const [city, setCity] = useState('');
   const [movies, setMovies] = useState<Movie[]>([]);
+  const [loadingMovies, setLoadingMovies] = useState(true);
   const [movie, setMovie] = useState<Movie | null>(null);
-  const [shows, setShows] = useState<ShowItem[]>([]);
+  const [shows, setShows] = useState<ShowItem[] | null>(null);
   const [show, setShow] = useState<ShowItem | null>(null);
-  const [seatMap, setSeatMap] = useState<SeatMap | null>(null);
+  const [seatMap, setSeatMap] = useState<SeatMapData | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [lookupId, setLookupId] = useState('');
-  const [error, setError] = useState('');
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState<{ booking: Booking; show: ShowDetails } | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [lastBookingId, setLastBookingId] = useState('');
 
-  const run = useCallback(async (fn: () => Promise<void>) => {
-    setError('');
-    setBusy(true);
+  const showsRef = useRef<HTMLElement>(null);
+  const seatsRef = useRef<HTMLElement>(null);
+
+  const loadMovies = useCallback(async (c: string) => {
+    setLoadingMovies(true);
     try {
-      await fn();
+      const data = await api<{ movies: Movie[]; cities: string[] }>(`/api/movies${c ? `?city=${encodeURIComponent(c)}` : ''}`);
+      setMovies(data.movies);
+      setCities(data.cities);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
+      toast.error(errorMessage(e));
     } finally {
-      setBusy(false);
+      setLoadingMovies(false);
     }
   }, []);
-
-  const loadMovies = useCallback(
-    (c: string) =>
-      run(async () => {
-        const data = await api<{ movies: Movie[]; cities: string[] }>(`/api/movies${c ? `?city=${encodeURIComponent(c)}` : ''}`);
-        setMovies(data.movies);
-        setCities(data.cities);
-      }),
-    [run],
-  );
 
   useEffect(() => {
     loadMovies('');
   }, [loadMovies]);
 
+  const resetFrom = (level: 'movie' | 'show') => {
+    if (level === 'movie') {
+      setMovie(null);
+      setShows(null);
+    }
+    setShow(null);
+    setSeatMap(null);
+    setPicked([]);
+  };
+
   const chooseCity = (c: string) => {
     setCity(c);
-    setMovie(null); setShow(null); setSeatMap(null); setPicked([]); setBooking(null);
+    resetFrom('movie');
     loadMovies(c);
   };
 
-  const chooseMovie = (m: Movie) =>
-    run(async () => {
-      setMovie(m); setShow(null); setSeatMap(null); setPicked([]); setBooking(null);
-      const data = await api<{ shows: ShowItem[] }>(`/api/movies/${m.id}/shows${city ? `?city=${encodeURIComponent(city)}` : ''}`);
-      setShows(data.shows);
-    });
+  const loadShows = useCallback(async (m: Movie, c: string) => {
+    const data = await api<{ shows: ShowItem[] }>(`/api/movies/${m.id}/shows${c ? `?city=${encodeURIComponent(c)}` : ''}`);
+    setShows(data.shows);
+  }, []);
 
-  const loadSeats = (s: ShowItem) =>
-    run(async () => {
-      setShow(s); setPicked([]); setBooking(null);
-      setSeatMap(await api<SeatMap>(`/api/shows/${s.id}/seats`));
-    });
+  const chooseMovie = async (m: Movie) => {
+    resetFrom('movie');
+    setMovie(m);
+    try {
+      await loadShows(m, city);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
-  const toggle = (seat: Seat) => {
+  const refreshSeats = useCallback(async (showId: string) => {
+    const map = await api<SeatMapData>(`/api/shows/${showId}/seats`);
+    setSeatMap(map);
+    return map;
+  }, []);
+
+  const chooseShow = async (s: ShowItem) => {
+    setShow(s);
+    setPicked([]);
+    setSeatMap(null);
+    try {
+      await refreshSeats(s.id);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  // Smoothly bring each new step into view.
+  useEffect(() => {
+    if (movie) showsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [movie]);
+  useEffect(() => {
+    if (show) seatsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [show]);
+
+  const toggleSeat = (seat: SeatView) => {
     if (seat.booked) return;
-    setPicked((p) =>
-      p.includes(seat.id) ? p.filter((x) => x !== seat.id) : p.length >= MAX_SEATS ? p : [...p, seat.id],
-    );
+    setPicked((p) => {
+      if (p.includes(seat.id)) return p.filter((x) => x !== seat.id);
+      if (p.length >= MAX_SEATS_PER_BOOKING) {
+        toast.info(`You can pick up to ${MAX_SEATS_PER_BOOKING} seats per booking`);
+        return p;
+      }
+      return [...p, seat.id];
+    });
   };
 
   const allSeats = seatMap?.rows.flatMap((r) => r.seats) ?? [];
   const subtotal = picked.reduce((sum, id) => sum + (allSeats.find((s) => s.id === id)?.price ?? 0), 0);
-  const fee = Math.round((subtotal * FEE_PERCENT) / 100);
 
-  const confirm = () =>
-    run(async () => {
-      if (!show) return;
-      try {
-        const data = await api<{ booking: Booking }>('/api/bookings', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ showId: show.id, seats: picked, name, email }),
-        });
-        setBooking(data.booking);
-        setPicked([]);
-        setSeatMap(await api<SeatMap>(`/api/shows/${show.id}/seats`));
-      } catch (e) {
-        // Seats may have been taken meanwhile: refresh the map so the user sees the truth.
-        setSeatMap(await api<SeatMap>(`/api/shows/${show.id}/seats`));
-        setPicked([]);
-        throw e;
+  const confirm = async (guest: { name: string; email: string }) => {
+    if (!show || !movie) return;
+    setBusy(true);
+    try {
+      const { booking } = await postJson<{ booking: Booking }>('/api/bookings', { showId: show.id, seats: picked, ...guest });
+      setCheckoutOpen(false);
+      setPicked([]);
+      setLastBookingId(booking.id);
+      setSuccess({
+        booking,
+        show: { showId: show.id, movieTitle: movie.title, theatreName: show.theatreName, city: show.city, startsAt: show.startsAt },
+      });
+      await Promise.all([refreshSeats(show.id), loadShows(movie, city)]);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'CONFLICT') {
+        // Someone beat us to a seat: show the truth and keep the seats that are still free.
+        setCheckoutOpen(false);
+        const map = await refreshSeats(show.id).catch(() => null);
+        if (map) {
+          const booked = new Set(map.rows.flatMap((r) => r.seats).filter((s) => s.booked).map((s) => s.id));
+          setPicked((p) => p.filter((id) => !booked.has(id)));
+        }
+        toast.error(e.message, { description: 'We refreshed the seat map. Please pick again.' });
+      } else {
+        toast.error(errorMessage(e));
       }
-    });
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const lookup = () =>
-    run(async () => {
-      const data = await api<{ booking: Booking }>(`/api/bookings/${encodeURIComponent(lookupId.trim())}`);
-      setBooking(data.booking);
-    });
-
-  const cancel = () =>
-    run(async () => {
-      if (!booking) return;
-      const data = await api<{ booking: Booking }>(`/api/bookings/${booking.id}/cancel`, { method: 'POST' });
-      setBooking(data.booking);
-      if (show) setSeatMap(await api<SeatMap>(`/api/shows/${show.id}/seats`));
-    });
+  const step = !movie ? 0 : !show ? 1 : checkoutOpen ? 3 : 2;
 
   return (
-    <main>
-      <header>
-        <h1>🎬 CineBook</h1>
-        <select aria-label="City" value={city} onChange={(e) => chooseCity(e.target.value)}>
-          <option value="">All cities</option>
-          {cities.map((c) => <option key={c}>{c}</option>)}
-        </select>
-      </header>
+    <>
+      <Header cities={cities} city={city} onCityChange={chooseCity} onOpenBookings={() => setManageOpen(true)} />
 
-      {error && <p role="alert" className="error">{error}</p>}
-
-      <section>
-        <h2>Now showing</h2>
-        {movies.length === 0 && !busy && <p className="muted">No movies playing here yet.</p>}
-        <div className="grid">
-          {movies.map((m) => (
-            <button key={m.id} className={`card ${movie?.id === m.id ? 'on' : ''}`} onClick={() => chooseMovie(m)}>
-              <strong>{m.title}</strong>
-              <span>{m.language} · {m.genre}</span>
-              <span className="muted">{m.durationMin} min</span>
-            </button>
-          ))}
+      {/* Hero with slowly drifting glow */}
+      <div className="relative overflow-hidden border-b border-border/60">
+        <div className="pointer-events-none absolute -top-24 -left-24 size-96 animate-float-slow rounded-full bg-primary/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 -bottom-32 size-96 animate-float-slow rounded-full bg-orange-500/15 blur-3xl [animation-delay:-4s]" />
+        <div className="relative mx-auto max-w-6xl px-4 py-12 sm:py-16">
+          <Badge variant="outline" className="mb-4 animate-in gap-1.5 border-primary/40 fade-in slide-in-from-top-2 duration-700">
+            <Sparkles className="size-3 text-primary" /> Pick your seat, skip the queue
+          </Badge>
+          <h1 className="max-w-2xl animate-in text-4xl font-bold tracking-tight fade-in slide-in-from-bottom-4 duration-700 sm:text-5xl">
+            Movies in <span className="bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent">{city || 'your city'}</span>,
+            booked in seconds.
+          </h1>
+          <p className="mt-4 max-w-xl animate-in text-muted-foreground fade-in delay-150 duration-700 [animation-fill-mode:both]">
+            Choose a movie, grab the exact seats you want, and get your ticket instantly. Free cancellation up to 2 hours before showtime.
+          </p>
+          <div className="mt-8 max-w-xl">
+            <Stepper current={step} />
+          </div>
         </div>
-      </section>
+      </div>
 
-      {movie && (
-        <section>
-          <h2>Showtimes: {movie.title}</h2>
-          {shows.length === 0 && <p className="muted">No shows in this city.</p>}
-          <div className="grid">
-            {shows.map((s) => (
-              <button key={s.id} className={`card ${show?.id === s.id ? 'on' : ''}`} onClick={() => loadSeats(s)}>
-                <strong>{when(s.startsAt)}</strong>
-                <span>{s.theatreName}, {s.city}</span>
-                <span className="muted">{s.seatsLeft} seats left</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <main className="mx-auto max-w-6xl space-y-14 px-4 py-10 pb-36">
+        <Section id="movies" step={1} title="Now showing">
+          <MovieGrid movies={movies} selectedId={movie?.id} loading={loadingMovies} onSelect={chooseMovie} />
+        </Section>
 
-      {seatMap && show && (
-        <section>
-          <h2>Choose seats</h2>
-          <div className="screen">SCREEN</div>
-          {seatMap.rows.map((r) => (
-            <div className="row" key={r.row}>
-              <span className="rowlabel">{r.row}</span>
-              {r.seats.map((s) => (
-                <button
-                  key={s.id}
-                  aria-label={`Seat ${s.id} ${s.tier} ${rupees(s.price)}${s.booked ? ' booked' : ''}`}
-                  aria-pressed={picked.includes(s.id)}
-                  disabled={s.booked}
-                  className={`seat ${s.tier.toLowerCase()} ${picked.includes(s.id) ? 'picked' : ''}`}
-                  onClick={() => toggle(s)}
-                >
-                  {s.id.slice(1)}
-                </button>
-              ))}
+        {movie && (
+          <Section id="shows" step={2} sectionRef={showsRef} title={<>Showtimes <span className="text-muted-foreground">· {movie.title}</span></>}>
+            <div className="grid gap-6 md:grid-cols-[180px_1fr]">
+              <MoviePoster title={movie.title} genre={movie.genre} className="hidden aspect-[2/3] w-full shadow-xl md:block" />
+              {shows ? (
+                <ShowPicker key={movie.id + city} shows={shows} selectedId={show?.id} onSelect={chooseShow} />
+              ) : (
+                <div className="space-y-3"><Skeleton className="h-8 w-48" /><Skeleton className="h-24 w-full" /></div>
+              )}
             </div>
-          ))}
-          <p className="muted">Premium (rows A-B) ₹300 · Standard (C-F) ₹200 · max {MAX_SEATS} seats</p>
-
-          {picked.length > 0 && (
-            <form className="checkout" onSubmit={(e) => { e.preventDefault(); confirm(); }}>
-              <p>
-                Seats <strong>{picked.join(', ')}</strong>: {rupees(subtotal)} + fee {rupees(fee)} = <strong>{rupees(subtotal + fee)}</strong>
-              </p>
-              <input placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
-              <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <button className="primary" disabled={busy}>Confirm booking</button>
-            </form>
-          )}
-        </section>
-      )}
-
-      <section>
-        <h2>Find or cancel a booking</h2>
-        <form className="inline" onSubmit={(e) => { e.preventDefault(); lookup(); }}>
-          <input placeholder="Booking ID, e.g. BK0001" value={lookupId} onChange={(e) => setLookupId(e.target.value)} required />
-          <button disabled={busy}>Find</button>
-        </form>
-        {booking && (
-          <div className={`ticket ${booking.status.toLowerCase()}`}>
-            <h3>{booking.status === 'CONFIRMED' ? '✅ Booking confirmed' : '❌ Booking cancelled'}</h3>
-            <p>ID <strong>{booking.id}</strong> · {booking.name}</p>
-            <p>Seats: {booking.seats.join(', ')}</p>
-            <p>Tickets {rupees(booking.subtotal)} + fee {rupees(booking.fee)} = <strong>{rupees(booking.total)}</strong></p>
-            {booking.status === 'CANCELLED' && <p>Refund: {rupees(booking.refund)} (fee is non-refundable)</p>}
-            {booking.status === 'CONFIRMED' && <button onClick={cancel} disabled={busy}>Cancel booking</button>}
-          </div>
+          </Section>
         )}
-      </section>
-    </main>
+
+        {movie && show && (
+          <Section
+            id="seats"
+            step={3}
+            sectionRef={seatsRef}
+            title={<>Pick your seats <span className="text-muted-foreground">· {dayLabel(show.startsAt)}, {timeLabel(show.startsAt)}, {show.theatreName}</span></>}
+          >
+            <div className="rounded-2xl border bg-card/50 p-4 sm:p-8">
+              {seatMap ? (
+                <SeatMap map={seatMap} picked={picked} onToggle={toggleSeat} />
+              ) : (
+                <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="mx-auto h-9 w-full max-w-md" />)}</div>
+              )}
+            </div>
+          </Section>
+        )}
+      </main>
+
+      <BookingBar seats={picked} subtotal={subtotal} onClear={() => setPicked([])} onProceed={() => setCheckoutOpen(true)} />
+
+      {movie && show && (
+        <CheckoutDialog
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          movieTitle={movie.title}
+          show={show}
+          seats={picked}
+          subtotal={subtotal}
+          busy={busy}
+          onConfirm={confirm}
+        />
+      )}
+      <SuccessDialog booking={success?.booking ?? null} show={success?.show ?? null} onClose={() => setSuccess(null)} />
+      <ManageBookingDialog
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        initialId={lastBookingId}
+        onChanged={() => {
+          if (show) refreshSeats(show.id).catch(() => undefined);
+          if (movie) loadShows(movie, city).catch(() => undefined);
+        }}
+      />
+    </>
   );
 }
