@@ -145,6 +145,11 @@
 .animate-screen-glow { animation: screen-glow 3.5s ease-in-out infinite; }
 .animate-float-slow { animation: float-slow 9s ease-in-out infinite; }
 
+@keyframes progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
 /* Respect users who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
